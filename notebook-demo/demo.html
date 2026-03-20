@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MatLang DSL — CodeMirror 6 Demo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #1e1e2e;
+      color: #cdd6f4;
+      min-height: 100vh;
+      padding: 32px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #cba6f7;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: #6c7086;
+      margin-bottom: 28px;
+    }
+
+    .notebook {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    /* ── JUPYTER-LIKE CELL ── */
+    .cell {
+      display: flex;
+      gap: 0;
+      margin-bottom: 12px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #313244;
+      transition: border-color 0.2s;
+    }
+    .cell:focus-within { border-color: #cba6f7; }
+    .cell.executed      { border-color: #45475a; opacity: 0.8; }
+    .cell.executing     { border-color: #f9e2af; }
+
+    /* Left gutter — execution count like Jupyter */
+    .cell-gutter {
+      width: 56px;
+      min-width: 56px;
+      background: #181825;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 10px;
+      gap: 8px;
+    }
+    .exec-count {
+      font-family: monospace;
+      font-size: 0.75rem;
+      color: #6c7086;
+      min-height: 18px;
+    }
+    .exec-count.active { color: #cba6f7; }
+
+    /* Run button */
+    .run-btn {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: #313244;
+      color: #cdd6f4;
+      cursor: pointer;
+      font-size: 0.75rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .run-btn:hover  { background: #cba6f7; color: #1e1e2e; }
+    .run-btn:active { transform: scale(0.92); }
+    .run-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .run-btn.locked { background: #45475a; color: #585b70; }
+
+    /* Cell editor area */
+    .cell-editor {
+      flex: 1;
+      background: #1e1e2e;
+    }
+
+    /* Lock badge */
+    .lock-badge {
+      display: none;
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      background: #45475a;
+      color: #a6adc8;
+      border-top: 1px solid #313244;
+      font-family: monospace;
+    }
+    .cell.executed .lock-badge { display: block; }
+
+    /* Output area */
+    .cell-output {
+      background: #181825;
+      border-top: 1px solid #313244;
+      padding: 10px 14px;
+      font-family: monospace;
+      font-size: 0.82rem;
+      color: #a6e3a1;
+      display: none;
+    }
+    .cell-output.visible { display: block; }
+    .cell-output.error   { color: #f38ba8; }
+
+    /* Legend */
+    .legend {
+      max-width: 860px;
+      margin: 28px auto 0;
+      display: flex; flex-wrap: wrap; gap: 12px;
+    }
+    .legend-item {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 0.8rem; color: #a6adc8;
+    }
+    .swatch {
+      width: 12px; height: 12px;
+      border-radius: 2px;
+    }
+
+    /* CodeMirror overrides for dark theme */
+    .cm-editor {
+      background: transparent !important;
+      font-size: 0.9rem;
+    }
+    .cm-scroller { padding: 10px 0; }
+    .cm-content  { padding: 0 14px; }
+    .cm-line     { color: #cdd6f4; }
+    .cm-cursor   { border-left-color: #cba6f7 !important; }
+    .cm-activeLine { background: rgba(203,166,247,0.06) !important; }
+
+    /* ── OUR HIGHLIGHT COLOURS ── */
+    .tok-keyword      { color: #89b4fa; font-weight: bold; }
+    .tok-comment      { color: #6c7086; font-style: italic; }
+    .tok-number       { color: #fab387; }
+    .tok-string       { color: #a6e3a1; }
+    .tok-propertyName { color: #89dceb; }
+    .tok-typeName     { color: #cba6f7; font-weight: bold; }
+    .tok-bracket      { color: #cdd6f4; font-weight: bold; }
+    .tok-operator     { color: #f38ba8; }
+    .tok-atom         { color: #94e2d5; } /* units */
+  </style>
+</head>
+<body>
+
+<div class="notebook">
+  <h1>🧪 MatLang DSL Editor</h1>
+  <p class="subtitle">
+    CodeMirror 6 syntax highlighting for a declarative material-modeling DSL.
+    Execute a cell — it locks permanently (declarative semantics).
+  </p>
+
+  <!-- CELL 1 -->
+  <div class="cell" id="cell-1">
+    <div class="cell-gutter">
+      <span class="exec-count" id="count-1">[ ]</span>
+      <button class="run-btn" id="run-1" title="Run cell">▶</button>
+    </div>
+    <div style="flex:1; display:flex; flex-direction:column;">
+      <div class="cell-editor" id="editor-1"></div>
+      <div class="lock-badge">🔒 Executed — cell is locked (declarative DSL)</div>
+      <div class="cell-output" id="output-1"></div>
+    </div>
+  </div>
+
+  <!-- CELL 2 -->
+  <div class="cell" id="cell-2">
+    <div class="cell-gutter">
+      <span class="exec-count" id="count-2">[ ]</span>
+      <button class="run-btn" id="run-2" title="Run cell">▶</button>
+    </div>
+    <div style="flex:1; display:flex; flex-direction:column;">
+      <div class="cell-editor" id="editor-2"></div>
+      <div class="lock-badge">🔒 Executed — cell is locked (declarative DSL)</div>
+      <div class="cell-output" id="output-2"></div>
+    </div>
+  </div>
+
+  <!-- CELL 3 -->
+  <div class="cell" id="cell-3">
+    <div class="cell-gutter">
+      <span class="exec-count" id="count-3">[ ]</span>
+      <button class="run-btn" id="run-3" title="Run cell">▶</button>
+    </div>
+    <div style="flex:1; display:flex; flex-direction:column;">
+      <div class="cell-editor" id="editor-3"></div>
+      <div class="lock-badge">🔒 Executed — cell is locked (declarative DSL)</div>
+      <div class="cell-output" id="output-3"></div>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <div class="legend-item"><div class="swatch" style="background:#89b4fa"></div> keyword</div>
+    <div class="legend-item"><div class="swatch" style="background:#cba6f7"></div> type name</div>
+    <div class="legend-item"><div class="swatch" style="background:#89dceb"></div> property</div>
+    <div class="legend-item"><div class="swatch" style="background:#fab387"></div> number</div>
+    <div class="legend-item"><div class="swatch" style="background:#94e2d5"></div> unit</div>
+    <div class="legend-item"><div class="swatch" style="background:#a6e3a1"></div> string</div>
+    <div class="legend-item"><div class="swatch" style="background:#6c7086"></div> comment</div>
+  </div>
+</div>
+
+<!-- Load CodeMirror 6 from CDN -->
+<script type="module">
+  import { EditorView, keymap, lineNumbers, highlightActiveLine }
+    from "https://esm.sh/@codemirror/view@6";
+  import { EditorState, Compartment }
+    from "https://esm.sh/@codemirror/state@6";
+  import { defaultKeymap, history, historyKeymap }
+    from "https://esm.sh/@codemirror/commands@6";
+  import { StreamLanguage, HighlightStyle, syntaxHighlighting }
+    from "https://esm.sh/@codemirror/language@6";
+  import { tags }
+    from "https://esm.sh/@lezer/highlight@1";
+
+  // ════════════════════════════════════════════════════════
+  // STEP 1: THE DSL TOKENIZER (StreamParser)
+  // ════════════════════════════════════════════════════════
+  const KEYWORDS = ["material", "analyze", "simulate", "import", "export", "define"];
+  const BUILTINS = ["density", "youngs_modulus", "poisson_ratio", "temperature",
+                    "load", "pressure", "thickness", "length", "width"];
+  const UNITS    = ["kg", "m3", "GPa", "MPa", "kPa", "K", "Pa", "mm", "cm", "m",
+                    "N", "kN", "MN", "kg/m3", "J", "W"];
+
+  const matLangParser = {
+    startState: () => ({ inBlock: false }),
+
+    token(stream, state) {
+      if (stream.eatSpace()) return null;
+
+      // Comments
+      if (stream.match(/#/)) { stream.skipToEnd(); return "comment"; }
+
+      // Strings
+      if (stream.match(/"/)) {
+        while (!stream.eol()) { if (stream.next() === '"') break; }
+        return "string";
+      }
+
+      // Numbers
+      if (stream.match(/\d+(\.\d+)?/)) return "number";
+
+      // Words
+      if (stream.match(/[\w_/]+/)) {
+        const word = stream.current();
+        if (KEYWORDS.includes(word)) return "keyword";
+        if (BUILTINS.includes(word)) return "propertyName";
+        if (UNITS.includes(word))    return "atom";
+        if (/^[A-Z]/.test(word))     return "typeName";
+        return null;
+      }
+
+      if (stream.match("{")) { state.inBlock = true;  return "bracket"; }
+      if (stream.match("}")) { state.inBlock = false; return "bracket"; }
+      if (stream.match(":")) return "operator";
+
+      stream.next();
+      return null;
+    }
+  };
+
+  const matLang = StreamLanguage.define(matLangParser);
+
+  // ════════════════════════════════════════════════════════
+  // STEP 2: HIGHLIGHT STYLE (token → CSS class → color)
+  // ════════════════════════════════════════════════════════
+  const matLangHighlight = HighlightStyle.define([
+    { tag: tags.keyword,      class: "tok-keyword"      },
+    { tag: tags.comment,      class: "tok-comment"      },
+    { tag: tags.number,       class: "tok-number"       },
+    { tag: tags.string,       class: "tok-string"       },
+    { tag: tags.propertyName, class: "tok-propertyName" },
+    { tag: tags.typeName,     class: "tok-typeName"     },
+    { tag: tags.bracket,      class: "tok-bracket"      },
+    { tag: tags.operator,     class: "tok-operator"     },
+    { tag: tags.atom,         class: "tok-atom"         },
+  ]);
+
+  // ════════════════════════════════════════════════════════
+  // STEP 3: WRITE-PROTECTION — lockCell(view)
+  // ════════════════════════════════════════════════════════
+  // A Compartment lets us RECONFIGURE a specific extension
+  // at runtime without rebuilding the whole editor.
+  // Each cell gets its own readOnly compartment.
+
+  function lockCell(view, compartment) {
+    view.dispatch({
+      // `compartment.reconfigure(newExtension)` swaps just
+      // the readOnly setting, leaving everything else intact.
+      effects: compartment.reconfigure(EditorState.readOnly.of(true))
+    });
+  }
+
+  // ════════════════════════════════════════════════════════
+  // STEP 4: BUILD AN EDITOR FOR EACH CELL
+  // ════════════════════════════════════════════════════════
+  function createCell(domId, initialCode) {
+    const readOnlyCompartment = new Compartment();
+
+    const state = EditorState.create({
+      doc: initialCode,
+      extensions: [
+        // Our DSL language mode
+        matLang,
+        // Our highlight style
+        syntaxHighlighting(matLangHighlight),
+        // Standard editor features
+        lineNumbers(),
+        highlightActiveLine(),
+        history(),
+        keymap.of([...defaultKeymap, ...historyKeymap]),
+        // readOnly compartment — starts as false (editable)
+        readOnlyCompartment.of(EditorState.readOnly.of(false)),
+        // Dark theme base
+        EditorView.theme({
+          "&": { backgroundColor: "transparent" },
+          ".cm-gutters": { backgroundColor: "#181825", borderRight: "1px solid #313244", color: "#585b70" },
+          ".cm-lineNumbers .cm-gutterElement": { paddingRight: "12px" },
+          ".cm-selectionBackground": { background: "rgba(203,166,247,0.2) !important" },
+        }),
+      ]
+    });
+
+    const view = new EditorView({
+      state,
+      parent: document.getElementById(domId)
+    });
+
+    return { view, readOnlyCompartment };
+  }
+
+  // ════════════════════════════════════════════════════════
+  // STEP 5: WIRE UP THE CELLS
+  // ════════════════════════════════════════════════════════
+  const cellData = [
+    {
+      id: 1,
+      code:
+`# Define a steel material
+material Steel {
+  density: 7850 kg/m3
+  youngs_modulus: 200 GPa
+  poisson_ratio: 0.3
+}`,
+      output: "✓ Material 'Steel' registered  [ density=7850 kg/m³  E=200 GPa  ν=0.3 ]"
+    },
+    {
+      id: 2,
+      code:
+`# Define concrete for comparison
+material Concrete {
+  density: 2400 kg/m3
+  youngs_modulus: 30 GPa
+  poisson_ratio: 0.2
+  compressive_strength: 30 MPa
+}`,
+      output: "✓ Material 'Concrete' registered  [ density=2400 kg/m³  E=30 GPa  ν=0.2 ]"
+    },
+    {
+      id: 3,
+      code:
+`# Run tensile analysis
+analyze tensile_test {
+  material: Steel
+  temperature: 300 K
+  load: 500 MPa
+  simulation_steps: 1000
+}`,
+      output: "✓ Analysis complete  [ σ_max=500 MPa  ε=0.0025  Status=OK ]"
+    }
+  ];
+
+  let executionCount = 0;
+  const editors = {};
+
+  cellData.forEach(({ id, code, output }) => {
+    const { view, readOnlyCompartment } = createCell(`editor-${id}`, code);
+    editors[id] = { view, readOnlyCompartment, output };
+  });
+
+  // ── RUN BUTTON CLICK HANDLER ───────────────────────────
+  cellData.forEach(({ id }) => {
+    document.getElementById(`run-${id}`).addEventListener("click", () => {
+      const { view, readOnlyCompartment, output } = editors[id];
+      const cellEl   = document.getElementById(`cell-${id}`);
+      const countEl  = document.getElementById(`count-${id}`);
+      const runBtn   = document.getElementById(`run-${id}`);
+      const outputEl = document.getElementById(`output-${id}`);
+
+      // Visual: executing state
+      cellEl.classList.add("executing");
+      countEl.textContent = "[*]";
+      countEl.classList.add("active");
+
+      // Simulate kernel execution delay
+      setTimeout(() => {
+        executionCount++;
+        countEl.textContent = `[${executionCount}]`;
+        cellEl.classList.remove("executing");
+
+        // ── LOCK THE CELL (write-protection) ──────────────
+        // This is the key feature: once executed, readOnly=true
+        lockCell(view, readOnlyCompartment);
+        cellEl.classList.add("executed");
+        runBtn.disabled = true;
+        runBtn.classList.add("locked");
+        runBtn.title = "Cell is locked — declarative DSL cells cannot be re-executed";
+
+        // Show output
+        outputEl.textContent = output;
+        outputEl.classList.add("visible");
+
+      }, 600);
+    });
+  });
+</script>
+</body>
+</html>

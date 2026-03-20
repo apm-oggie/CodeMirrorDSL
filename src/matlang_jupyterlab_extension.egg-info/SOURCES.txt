@@ -1,0 +1,7 @@
+README.md
+pyproject.toml
+src/matlang_jupyterlab_extension.egg-info/PKG-INFO
+src/matlang_jupyterlab_extension.egg-info/SOURCES.txt
+src/matlang_jupyterlab_extension.egg-info/dependency_links.txt
+src/matlang_jupyterlab_extension.egg-info/requires.txt
+src/matlang_jupyterlab_extension.egg-info/top_level.txt

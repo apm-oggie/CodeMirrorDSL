@@ -1,0 +1,47 @@
+{
+  "name": "matlang-jupyterlab-extension",
+  "version": "0.1.0",
+  "description": "CodeMirror 6 syntax highlighting + cell write-protection for MatLang DSL in JupyterLab",
+  "keywords": [
+    "jupyter",
+    "jupyterlab",
+    "jupyterlab-extension",
+    "codemirror",
+    "dsl",
+    "syntax-highlighting"
+  ],
+  "homepage": "https://github.com/yourusername/matlang-extension",
+  "license": "MIT",
+  "main": "src/index.js",
+  "type": "module",
+  "jupyterlab": {
+    "extension": true,
+    "outputDir": "matlang_extension/labextension",
+    "schemaDir": "schema"
+  },
+  "scripts": {
+    "build": "jlpm run build:lib && jlpm run build:labextension:dev",
+    "build:prod": "jlpm run build:lib && jlpm run build:labextension",
+    "build:lib": "tsc",
+    "build:labextension": "jupyter labextension build .",
+    "build:labextension:dev": "jupyter labextension build --development True .",
+    "clean": "rimraf lib && rimraf matlang_extension/labextension",
+    "watch": "run-p watch:src watch:labextension",
+    "watch:src": "tsc -w",
+    "watch:labextension": "jupyter labextension watch ."
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.0.0",
+    "@codemirror/language": "^6.0.0",
+    "@codemirror/state": "^6.0.0",
+    "@codemirror/view": "^6.0.0",
+    "@jupyterlab/application": "^4.0.0",
+    "@jupyterlab/codeeditor": "^4.0.0",
+    "@jupyterlab/notebook": "^4.0.0",
+    "@lezer/highlight": "^1.0.0"
+  },
+  "devDependencies": {
+    "rimraf": "~5.0.0",
+    "typescript": "~5.0.2"
+  }
+}

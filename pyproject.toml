@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling", "hatch-jupyter-builder>=0.5"]
+build-backend = "hatchling.build"
+
+[project]
+name = "matlang-jupyterlab-extension"
+version = "0.1.0"
+description = "CodeMirror 6 syntax highlighting for MatLang DSL in JupyterLab"
+requires-python = ">=3.8"
+dependencies = ["jupyterlab>=4.0.0"]
+
+[tool.hatch.build.targets.wheel.shared-data]
+"matlang_extension/labextension" = "share/jupyter/labextensions/matlang-jupyterlab-extension"
+"install.json" = "share/jupyter/labextensions/matlang-jupyterlab-extension/install.json"
+
+[tool.hatch.build.targets.sdist]
+artifacts = ["matlang_extension/labextension"]
+exclude = [".yarn", "node_modules"]
+
+[tool.hatch.build.hooks.jupyter-builder]
+dependencies = ["hatch-jupyter-builder>=0.5"]
+build-function = "hatch_jupyter_builder.npm_builder"
+ensured-targets = ["matlang_extension/labextension/static/style.js"]
+skip-if-exists = ["matlang_extension/labextension/static/style.js"]
+
+[tool.hatch.build.hooks.jupyter-builder.build-kwargs]
+build_cmd = "build:prod"
+npm = ["jlpm"]
+
+[tool.hatch.build.hooks.jupyter-builder.editable-build-kwargs]
+build_cmd = "install:extension"
+npm = ["jlpm"]
+source_dir = "src"
+build_dir = "matlang_extension/labextension"
+
+[tool.jupyter-releaser.options]
+version-cmd = "hatch version"
+
+[tool.jupyter-releaser.hooks]
+before-bump-version = ["python -m pip install hatch", "jlpm"]
+before-release = ["jlpm", "jlpm build:prod"]
+
+[tool.check-wheel-contents]
+ignore = ["W002"]
